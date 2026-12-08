@@ -73,16 +73,16 @@ static NSString *const kTBExtraIncludePathsKey = @"TB.extraIncludePaths";
 #pragma mark - 额外纳入备份的文件
 
 - (void)persistExtraIncludePaths {
-	[self.defaults setObject:[self.extraIncludePaths copy] forKey:kTBExtraIncludePathsKey];
+	[self.defaults setObject:[_extraIncludePaths copy] forKey:kTBExtraIncludePathsKey];
 	[self.defaults synchronize];
 }
 
 - (void)addExtraIncludePaths:(NSArray<NSString *> *)paths {
 	for (NSString *path in paths) {
-		if (path.length == 0 || [self.extraIncludePaths containsObject:path]) {
+		if (path.length == 0 || [_extraIncludePaths containsObject:path]) {
 			continue;
 		}
-		[self.extraIncludePaths addObject:path];
+		[_extraIncludePaths addObject:path];
 	}
 	[self persistExtraIncludePaths];
 }
@@ -91,12 +91,12 @@ static NSString *const kTBExtraIncludePathsKey = @"TB.extraIncludePaths";
 	if (path.length == 0) {
 		return;
 	}
-	[self.extraIncludePaths removeObject:path];
+	[_extraIncludePaths removeObject:path];
 	[self persistExtraIncludePaths];
 }
 
 - (void)clearExtraIncludePaths {
-	[self.extraIncludePaths removeAllObjects];
+	[_extraIncludePaths removeAllObjects];
 	[self persistExtraIncludePaths];
 }
 
