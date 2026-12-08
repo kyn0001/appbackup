@@ -1,0 +1,57 @@
+=== rootless build ===
+make: Entering directory '/home/runner/work/appbackup/appbackup/tweak'
+[0;36m==> [1;39mCleaning…[m
+[1;31m> [1;3;39mMaking all for tweak UITapTweak…[m
+[0;31m==> [1;39mPreprocessing Tweak.xm…[m
+[0;31m==> [1;39mPreprocessing Tweak.xm…[m
+[0;32m==> [1;39mCompiling Tweak.xm (arm64)…[m
+[0;32m==> [1;39mCompiling Tweak.xm (arm64e)…[m
+[0;33m==> [1;39mLinking tweak UITapTweak (arm64)…[m
+[0;34m==> [1;39mStripping UITapTweak (arm64)…[m
+[0;33m==> [1;39mLinking tweak UITapTweak (arm64e)…[m
+ld: warning: object file /home/runner/work/appbackup/appbackup/tweak/.theos/obj/arm64e/Tweak.xm.715504fa.o was built with an incompatible arm64e ABI compiler
+[0;34m==> [1;39mStripping UITapTweak (arm64e)…[m
+[0;34m==> [1;39mMerging tweak UITapTweak…[m
+[0;34m==> [1;39mSigning UITapTweak…[m
+[1;31m> [1;3;39mMaking stage for tweak UITapTweak…[m
+dm.pl: building package `com.zoo.uitaptweak:iphoneos-arm64' in `./packages/com.zoo.uitaptweak_1.0.0_iphoneos-arm64.deb'
+make: Leaving directory '/home/runner/work/appbackup/appbackup/tweak'
+rootless exit=0
+=== artifact ===
+total 12K
+-rw-r--r-- 1 runner runner 9.3K Dec  8 19:37 com.zoo.uitaptweak_1.0.0_iphoneos-arm64.deb
+--- tweak/packages/com.zoo.uitaptweak_1.0.0_iphoneos-arm64.deb ---
+ new Debian package, version 2.0.
+ size 9522 bytes: control archive=353 bytes.
+     316 bytes,    10 lines      control
+ Package: com.zoo.uitaptweak
+ Name: UI Tap Tweak (Debug)
+ Description: Debug-only UI automation helper for your own app: dump the view tree and tap elements by accessibility identifier.
+ Maintainer: Zoo
+ Author: Zoo
+ Section: Tweaks
+ Depends: mobilesubstrate
+ Architecture: iphoneos-arm64
+ Version: 1.0.0
+ Installed-Size: 184
+drwxr-xr-x 0/root            0 2026-12-08 19:37 .
+drwxr-xr-x 0/root            0 2026-12-08 19:37 var
+drwxr-xr-x 0/root            0 2026-12-08 19:37 var/jb
+drwxr-xr-x 0/root            0 2026-12-08 19:37 var/jb/Library
+drwxr-xr-x 0/root            0 2026-12-08 19:37 var/jb/Library/MobileSubstrate
+drwxr-xr-x 0/root            0 2026-12-08 19:37 var/jb/Library/MobileSubstrate/DynamicLibraries
+-rwxr-xr-x 0/root       167488 2026-12-08 19:37 var/jb/Library/MobileSubstrate/DynamicLibraries/UITapTweak.dylib
+-rw-r--r-- 0/root           91 2026-12-08 19:37 var/jb/Library/MobileSubstrate/DynamicLibraries/UITapTweak.plist
+=== dylib ===
+-rwxr-xr-x 1 runner runner 164K Dec  8 19:37 dist/UITapTweak.dylib
+=== libsubstrate 依赖检查 ===
+OK: 不依赖 libsubstrate，可在 TrollFools 中注入
+=== 依赖清单（前 20 行）===
+/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation
+/System/Library/Frameworks/Foundation.framework/Foundation
+/System/Library/Frameworks/UIKit.framework/UIKit
+/usr/lib/libSystem.B.dylib
+/usr/lib/libc++.1.dylib
+/usr/lib/libobjc.A.dylib
+@rpath/UITapTweak.dylib
+-rw-r--r-- 1 runner runner 16K Dec  8 19:37 dist/UITapTweak-dylib.zip
