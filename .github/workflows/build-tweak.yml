@@ -1,4 +1,4 @@
-name: Build UITapTweak
+name: Build UITapTweak (rootless)
 
 on:
   workflow_dispatch:
@@ -48,47 +48,35 @@ jobs:
           print(text)
           PY
 
-      - name: Build rootful deb (iphoneos-arm)
-        run: |
-          set +e
-          sed -i 's/^Architecture: .*/Architecture: iphoneos-arm/' tweak/control
-          {
-            echo "=== rootful build ==="
-            make -C tweak clean package FINALPACKAGE=1
-          } 2>&1 | tee build-log.txt
-          STATUS=${PIPESTATUS[0]}
-          echo "rootful exit=$STATUS" | tee -a build-log.txt
-          exit $STATUS
-
       - name: Build rootless deb (iphoneos-arm64)
         run: |
           set +e
           sed -i 's/^Architecture: .*/Architecture: iphoneos-arm64/' tweak/control
           {
             echo "=== rootless build ==="
-            make -C tweak clean THEOS_PACKAGE_SCHEME=rootless package FINALPACKAGE=1
-          } 2>&1 | tee -a build-log.txt
+            make -C tweak clean package THEOS_PACKAGE_SCHEME=rootless FINALPACKAGE=1
+          } 2>&1 | tee build-log.txt
           STATUS=${PIPESTATUS[0]}
           echo "rootless exit=$STATUS" | tee -a build-log.txt
           exit $STATUS
 
-      - name: Show debs
+      - name: Show deb
         run: |
           {
-            echo "=== artifacts ==="
+            echo "=== artifact ==="
             ls -lh tweak/packages/
             for d in tweak/packages/*.deb; do
               echo "--- $d ---"
               dpkg-deb -I "$d"
-              dpkg-deb -c "$d" | head -n 20
+              dpkg-deb -c "$d"
             done
           } 2>&1 | tee -a build-log.txt
 
-      - name: Upload debs
+      - name: Upload deb
         uses: actions/upload-artifact@v4
         with:
-          name: uitap-tweak-debs
-          path: tweak/packages/*.deb
+          name: uitap-tweak-deb
+          path: tweak/packages/*_iphoneos-arm64.deb
           if-no-files-found: error
 
       - name: Push build log

@@ -30,15 +30,16 @@ ios-ui-auto/
 
 ## 云端编译（GitHub Actions，推荐）
 
-仓库里已带工作流 [`.github/workflows/build-tweak.yml`](.github/workflows/build-tweak.yml)，**一次构建同时产出 rootful 与 rootless 两个 deb**，不需要你选架构。
+仓库里已带工作流 [`.github/workflows/build-tweak.yml`](.github/workflows/build-tweak.yml)，**只构建 rootless 包**（`iphoneos-arm64`），无需选择架构。
 
-1. 打开 **Actions → Build UITapTweak → Run workflow**
+1. 打开 **Actions → Build UITapTweak (rootless) → Run workflow**
 2. **Branch 选 `ui-auto`**（重要：`main` 上是主项目，没有本工程的 tweak 源码）
 3. `bundle_id` 填**你自己 App** 的 bundle id，例如 `com.yourcompany.yourapp`
-4. 运行结束后在该次运行的 **Artifacts** 下载 `uitap-tweak-debs`，解压得到：
-   - `com.zoo.uitaptweak_1.0.0_iphoneos-arm.deb` → **rootful**（checkra1n / unc0ver / palera1n rootful）
-   - `com.zoo.uitaptweak_1.0.0_iphoneos-arm64.deb` → **rootless**（Dopamine / palera1n rootless，或有 `/var/jb`）
-5. 按你设备类型装对应的那一个
+4. 运行结束后在该次运行的 **Artifacts** 下载 `uitap-tweak-deb`，就是可直接安装的
+   `com.zoo.uitaptweak_1.0.0_iphoneos-arm64.deb`
+5. 用 Sileo / Zebra 安装
+
+适用：Dopamine、palera1n rootless，或设备上存在 `/var/jb` 的越狱环境。
 
 推送代码到 `ui-auto` 分支也会自动构建一次（用默认占位 bundle id）。构建日志无论成功失败都会推到 `ci-logs` 分支的 `build-log.txt`。
 
@@ -95,15 +96,9 @@ export PATH="$THEOS/bin:$PATH"
 ios-ui-auto\scripts\build-tweak-wsl.cmd
 ```
 
-- 产物：`ios-ui-auto\tweak\packages\com.zoo.uitaptweak_1.0.0_iphoneos-arm64.deb`
-- rootless 越狱（Dopamine / palera1n rootless，或设备上有 `/var/jb`）：
-
-  ```bat
-  ios-ui-auto\scripts\build-tweak-wsl.cmd rootless
-  ```
-
-- rootful 越狱（checkra1n / unc0ver / palera1n rootful）：把 [`tweak/control`](tweak/control) 里
-  `Architecture: iphoneos-arm64` 改成 `iphoneos-arm`，再编译
+- 产物：`ios-ui-auto\tweak\packages\com.zoo.uitaptweak_1.0.0_iphoneos-arm64.deb`（rootless）
+- 脚本已固定使用 `THEOS_PACKAGE_SCHEME=rootless`，并把 `control` 的 `Architecture` 设为
+  `iphoneos-arm64`，无需额外参数
 
 ### 第 4 步：安装
 
