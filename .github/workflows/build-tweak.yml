@@ -7,12 +7,8 @@ on:
         description: 'Target bundle id (your own app)'
         required: true
         default: 'com.example.yourapp'
-      rootless:
-        description: 'Build rootless deb (true/false)'
-        required: true
-        default: 'false'
   push:
-    branches: [ main, master, ui-auto ]
+    branches: [ ui-auto ]
 
 permissions:
   contents: write
@@ -52,31 +48,46 @@ jobs:
           print(text)
           PY
 
-      - name: Build deb
+      - name: Build rootful deb (iphoneos-arm)
         run: |
           set +e
-          EXTRA=""
-          if [ "${{ inputs.rootless }}" = "true" ]; then
-            EXTRA="THEOS_PACKAGE_SCHEME=rootless"
-            echo "target: rootless"
-          else
-            echo "target: rootful"
-          fi
-          make -C tweak $EXTRA package FINALPACKAGE=1 2>&1 | tee build-log.txt
+          sed -i 's/^Architecture: .*/Architecture: iphoneos-arm/' tweak/control
+          {
+            echo "=== rootful build ==="
+            make -C tweak clean package FINALPACKAGE=1
+          } 2>&1 | tee build-log.txt
           STATUS=${PIPESTATUS[0]}
-          echo "make exit=$STATUS" | tee -a build-log.txt
+          echo "rootful exit=$STATUS" | tee -a build-log.txt
           exit $STATUS
 
-      - name: Show deb
+      - name: Build rootless deb (iphoneos-arm64)
         run: |
-          ls -lh tweak/packages/
-          dpkg-deb -I tweak/packages/*.deb | tee -a build-log.txt
-          dpkg-deb -c tweak/packages/*.deb | tee -a build-log.txt
+          set +e
+          sed -i 's/^Architecture: .*/Architecture: iphoneos-arm64/' tweak/control
+          {
+            echo "=== rootless build ==="
+            make -C tweak clean THEOS_PACKAGE_SCHEME=rootless package FINALPACKAGE=1
+          } 2>&1 | tee -a build-log.txt
+          STATUS=${PIPESTATUS[0]}
+          echo "rootless exit=$STATUS" | tee -a build-log.txt
+          exit $STATUS
 
-      - name: Upload deb
+      - name: Show debs
+        run: |
+          {
+            echo "=== artifacts ==="
+            ls -lh tweak/packages/
+            for d in tweak/packages/*.deb; do
+              echo "--- $d ---"
+              dpkg-deb -I "$d"
+              dpkg-deb -c "$d" | head -n 20
+            done
+          } 2>&1 | tee -a build-log.txt
+
+      - name: Upload debs
         uses: actions/upload-artifact@v4
         with:
-          name: uitap-tweak-deb
+          name: uitap-tweak-debs
           path: tweak/packages/*.deb
           if-no-files-found: error
 
