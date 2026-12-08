@@ -27,9 +27,9 @@ echo "==> 重启目标 App：${EXECUTABLE}"
 ssh "root@${DEVICE_IP}" "killall -9 '${EXECUTABLE}' || true"
 
 echo
-echo "完成。打开你的 App 后，日志会出现在："
-echo "  /var/mobile/Library/Preferences/com.zoo.uitaptweak.log"
+echo "完成。打开你的 App 后，指令与日志都在它的 Documents 下："
+echo "  <App容器>/Documents/uitaptweak.log"
 echo
-echo "接着可以："
-echo "  bash scripts/dump.sh ${DEVICE_IP}"
-echo "  bash scripts/tap.sh  ${DEVICE_IP} login.submit"
+echo "接着可以（需要你自己的 App bundle id）："
+echo "  bash scripts/dump.sh ${DEVICE_IP} <bundle-id>"
+echo "  bash scripts/tap.sh  ${DEVICE_IP} <bundle-id> login.submit"

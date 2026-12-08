@@ -64,11 +64,21 @@ TrollStore 只能装 ipa，装不了 deb。两种用法：
 在该次运行的 Artifacts 下载 **`uitap-tweak-deb`**，用 Sileo / Zebra 安装
 （`com.zoo.uitaptweak_1.0.0_iphoneos-arm64.deb`）。
 
-### 两种方式共同的指令通道
+### 两种方式共同的指令通道（沙盒内，无需越狱权限）
 
-注入/安装后行为一致：读 `/var/mobile/Library/Preferences/com.zoo.uitaptweak.plist`
-下发 `tap` / `dump`，结果写同目录的 `.dump.plist` 与 `.log`。
-TrollStore 环境下没有 SSH 时，用 Filza 直接编辑该 plist 即可。
+注入/安装后行为一致，文件都在**目标 App 自己的 Documents**：
+
+```
+<App容器>/Documents/uitaptweak.plist          ← 下发指令（读完即删）
+<App容器>/Documents/uitaptweak.dump.plist     ← dump 结果（字符串数组）
+<App容器>/Documents/uitaptweak.log            ← 最近 200 条日志
+```
+
+容器路径形如 `/var/mobile/Containers/Data/Application/<UUID>/Documents`。
+TrollStore 环境没有 SSH 时，用 Filza 进入该 App 的「数据目录 → Documents」编辑 plist 即可。
+
+> 早期版本用的 `/var/mobile/Library/Preferences/com.zoo.uitaptweak.plist` 仍会被读取（越狱下兼容），
+> 但在 TrollStore（无越狱）环境里 App 沙盒写不了那个路径，所以以 Documents 为准。
 
 ## Windows + 越狱机：完整流程（本地编译，备用）
 
@@ -146,15 +156,11 @@ bash ios-ui-auto/scripts/deploy-deb.sh 192.168.1.20 MyApp
 Windows 自带 OpenSSH 客户端，Git Bash 里直接跑：
 
 ```bash
-bash ios-ui-auto/scripts/dump.sh 192.168.1.20                 # 导出视图树
-bash ios-ui-auto/scripts/tap.sh  192.168.1.20 login.submit    # 按 identifier 点击
+# 第二个参数是你自己 App 的 bundle id，脚本会自动定位它的数据容器
+bash ios-ui-auto/scripts/dump.sh 192.168.1.20 com.yourcompany.yourapp
+bash ios-ui-auto/scripts/tap.sh  192.168.1.20 com.yourcompany.yourapp login.submit
 ```
 
-查看日志与结果：
-
-```bash
-ssh root@192.168.1.20 "cat /var/mobile/Library/Preferences/com.zoo.uitaptweak.log"
-```
-
-> 如果设备没装 OpenSSH，也可以用 Filza 直接编辑
-> `/var/mobile/Library/Preferences/com.zoo.uitaptweak.plist` 来下发指令。
+> 如果设备没装 OpenSSH，用 Filza 进入该 App 的数据目录 → `Documents/`，
+> 编辑 `uitaptweak.plist`（`action=tap` 或 `dump`，`identifier=...`），
+> 结果从同目录的 `uitaptweak.dump.plist` / `uitaptweak.log` 读。

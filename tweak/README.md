@@ -7,44 +7,33 @@
 
 指令通过本地 plist 文件下发，**不监听任何网络端口**，也**不修改 App 业务逻辑**。
 
-## 1. 指定作用对象
+## 0. 两种安装方式
 
-编辑 [`UITapTweak.plist`](UITapTweak.plist)，把占位符改成**你自己 App** 的 bundle id：
+| 方式 | 条件 | 产物 |
+| --- | --- | --- |
+| TrollStore + TrollFools 注入 | 无需越狱，目标 App 能被 TrollFools 选择 | `UITapTweak.dylib`（Actions 的 `uitap-tweak-dylib`） |
+| Sileo / Zebra 装 deb | 越狱（rootless） | `com.zoo.uitaptweak_1.0.0_iphoneos-arm64.deb` |
 
-```xml
-{
-	Filter = {
-		Bundles = (
-			"com.yourcompany.yourapp"
-		);
-	};
-}
+> TrollFools 是按目标 App 注入的，作用对象由你在注入时选择 —— **只选你自己开发的 App**。
+> 若你在自己 App 里不方便加 `accessibilityIdentifier`，先 dump 一次看现有 `label=`，也能按 label 点击。
+
+## 1. 文件通道（沙盒内，两种方式通用）
+
+```
+<App容器>/Documents/uitaptweak.plist          ← 下发指令（读到即删）
+<App容器>/Documents/uitaptweak.dump.plist     ← dump 结果（字符串数组，每行一个节点）
+<App容器>/Documents/uitaptweak.log            ← 最近 200 条日志
 ```
 
-## 2. 编译
+容器路径形如 `/var/mobile/Containers/Data/Application/<UUID>/Documents`。
 
-需要 Theos（WSL / macOS）：
+越狱环境额外兼容旧路径（只读回退）：
+`/var/mobile/Library/Preferences/com.zoo.uitaptweak.plist`
 
-```bash
-make -C ios-ui-auto/tweak package FINALPACKAGE=1
-# 产物：ios-ui-auto/tweak/packages/com.zoo.uitaptweak_1.0.0_iphoneos-arm64.deb
-```
+> 为什么用 Documents：TrollStore 注入的代码运行在 App 沙盒内，写不了全局 Preferences。
+> Documents 在两种环境都可写，所以指令与结果都放这里。
 
-rootless 越狱（Dopamine / palera1n rootless）：
-
-```bash
-make -C ios-ui-auto/tweak THEOS_PACKAGE_SCHEME=rootless package FINALPACKAGE=1
-```
-
-## 3. 安装
-
-Sileo / Zebra 安装上面的 deb → 上滑杀掉你的 App → 重新打开。
-
-注入成功会在日志文件里留一行「UITapTweak 已注入 <bundle id>」。
-
-## 4. 下发指令
-
-指令文件：`/var/mobile/Library/Preferences/com.zoo.uitaptweak.plist`
+## 2. 指令格式
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -59,46 +48,56 @@ Sileo / Zebra 安装上面的 deb → 上滑杀掉你的 App → 重新打开。
 </plist>
 ```
 
-tweak 每 0.5 秒轮询一次，读到指令后**立刻删除该文件**再执行，所以不会重复点击。
+tweak 每 0.5 秒轮询一次，读到后**立刻删除文件**再执行，不会重复点击。
 
-三种下发方式：
+## 3. 下发方式
 
-- SSH：用 [`../scripts/tap.sh`](../scripts/tap.sh) / [`../scripts/dump.sh`](../scripts/dump.sh)
-- Filza：直接编辑上面的 plist
-- 你自己的调试 App / 脚本用 `scp` 上传
-
-## 5. 读取结果
-
-| 文件 | 内容 |
-| --- | --- |
-| `/var/mobile/Library/Preferences/com.zoo.uitaptweak.dump.plist` | dump 结果（字符串数组，每行一个节点） |
-| `/var/mobile/Library/Preferences/com.zoo.uitaptweak.log` | 最近 200 条操作日志（注入、收到指令、命中/未命中） |
-
-取回示例：
+### A. SSH + 脚本（越狱或已装 OpenSSH）
 
 ```bash
-ssh root@192.168.1.20 "cat /var/mobile/Library/Preferences/com.zoo.uitaptweak.dump.plist"
+# 第二个参数是你自己 App 的 bundle id，脚本会自动定位容器
+bash ../scripts/dump.sh 192.168.1.20 com.yourcompany.yourapp
+bash ../scripts/tap.sh  192.168.1.20 com.yourcompany.yourapp login.submit
 ```
 
-## 6. 已支持 / 未支持
+### B. Filza 手动（TrollStore 环境推荐）
 
-- ✅ `UIButton`、`UISwitch`、`UISegmentedControl`、`UISlider`、`UITextField` 等 `UIControl` 子类：直接投递 `TouchUpInside`
-- ✅ 自定义视图（带手势或实现了 `accessibilityActivate`）：调用 `accessibilityActivate`
+进入目标 App 的「数据目录 → Documents」，用 Filza 的 plist 编辑器修改 `uitaptweak.plist`。
+
+## 4. 读取结果
+
+| 文件（都在 App 的 Documents 下） | 内容 |
+| --- | --- |
+| `uitaptweak.dump.plist` | dump 结果（字符串数组，每行一个节点） |
+| `uitaptweak.log` | 最近 200 条日志（注入、收到指令、命中/未命中） |
+
+```bash
+ssh root@192.168.1.20 "cat '<容器>/Documents/uitaptweak.log'"
+```
+
+## 5. 已支持 / 未支持
+
+- ✅ `UIButton`、`UISwitch`、`UISegmentedControl`、`UISlider`、`UITextField` 等 `UIControl`：直接投递 `TouchUpInside`
+- ✅ 自定义视图：调用 `accessibilityActivate`
 - ✅ 按 `accessibilityLabel` 兜底匹配
-- ❌ 纯坐标点击（不做，避免变成通用外挂）
-- ❌ 模拟键盘输入 / 滑动
-- ❌ 作用于第三方 App（Filter 只允许一个明确 bundle id）
+- ❌ 纯坐标点击、模拟键盘输入、滑动手势
+- ❌ 作用于第三方 App（TrollFools 里请只选自己的 App；deb 版请在 Filter 里写自己的 bundle id）
 
-需要输入文本时，建议用 XCTest/Appium（官方自动化通道），或让 App 暴露一个调试用的 `NSUserDefaults` 开关。
+需要输入文本或滑动时，用 XCTest / Appium 这类官方自动化通道。
 
-## 7. 卸载
+## 6. 卸载
 
-Sileo 卸载 `com.zoo.uitaptweak`，并删除：
+- TrollFools：在 TrollFools 里对目标 App 取消注入
+- deb：Sileo 卸载 `com.zoo.uitaptweak`
 
+然后删除目标 App `Documents/` 下的三个 `uitaptweak*` 文件（以及越狱环境的
+`/var/mobile/Library/Preferences/com.zoo.uitaptweak.*`，如果存在），重启 App。
+
+## 7. 编译
+
+云端：见主 [README](../README.md) 的「云端编译」。
+本地：`scripts/build-tweak-wsl.cmd`（固定 rootless），或
+
+```bash
+make package THEOS_PACKAGE_SCHEME=rootless FINALPACKAGE=1
 ```
-/var/mobile/Library/Preferences/com.zoo.uitaptweak.plist
-/var/mobile/Library/Preferences/com.zoo.uitaptweak.dump.plist
-/var/mobile/Library/Preferences/com.zoo.uitaptweak.log
-```
-
-重启你的 App 即恢复原状。
