@@ -28,7 +28,21 @@ ios-ui-auto/
 - Appium/XCTest 走的是 Apple 官方自动化通道（`XCUITest`），不修改任何 App 行为。
 - 越狱 tweak 只是读视图树 + 触发控件事件，不改 App 逻辑、不伪造设备信息。
 
-## Windows + 越狱机：完整流程
+## 云端编译（GitHub Actions，推荐）
+
+仓库里已带工作流 [`.github/workflows/build-tweak.yml`](.github/workflows/build-tweak.yml)，**一次构建同时产出 rootful 与 rootless 两个 deb**，不需要你选架构。
+
+1. 打开 **Actions → Build UITapTweak → Run workflow**
+2. **Branch 选 `ui-auto`**（重要：`main` 上是主项目，没有本工程的 tweak 源码）
+3. `bundle_id` 填**你自己 App** 的 bundle id，例如 `com.yourcompany.yourapp`
+4. 运行结束后在该次运行的 **Artifacts** 下载 `uitap-tweak-debs`，解压得到：
+   - `com.zoo.uitaptweak_1.0.0_iphoneos-arm.deb` → **rootful**（checkra1n / unc0ver / palera1n rootful）
+   - `com.zoo.uitaptweak_1.0.0_iphoneos-arm64.deb` → **rootless**（Dopamine / palera1n rootless，或有 `/var/jb`）
+5. 按你设备类型装对应的那一个
+
+推送代码到 `ui-auto` 分支也会自动构建一次（用默认占位 bundle id）。构建日志无论成功失败都会推到 `ci-logs` 分支的 `build-log.txt`。
+
+## Windows + 越狱机：完整流程（本地编译，备用）
 
 只需要 Windows、WSL 和一台越狱 iPhone，不需要 Mac。全部在 `ios-ui-auto/` 内完成。
 
