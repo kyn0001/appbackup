@@ -5,13 +5,16 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install build dependencies
         run: |
@@ -38,16 +41,27 @@ jobs:
           tar -tzf /tmp/sdks.tar.gz > /dev/null
           echo "解压 SDK..."
           tar -xzf /tmp/sdks.tar.gz -C "$HOME/theos/sdks" --strip-components=1
-          ls -d "$HOME/theos/sdks"/*.sdk
+          ls -d "$HOME/theos/sdks"/*.sdk | tail -n 5
 
       - name: Build deb
         run: |
-          echo "THEOS=$THEOS"
-          make --version | head -n1
-          make package FINALPACKAGE=1
+          set +e
+          {
+            echo "=== env ==="
+            echo "THEOS=$THEOS"
+            ls -d "$THEOS/sdks"/*.sdk 2>&1 | tail -n 5
+            make --version | head -n1
+            clang --version | head -n1
+            ldid -v 2>&1 | head -n2
+            echo "=== make package ==="
+            make package FINALPACKAGE=1
+          } 2>&1 | tee build-log.txt
+          STATUS=${PIPESTATUS[0]}
+          echo "make exit=$STATUS"
+          exit $STATUS
 
       - name: Package IPA
-        run: bash ./scripts/make-ipa.sh
+        run: bash ./scripts/make-ipa.sh 2>&1 | tee -a build-log.txt
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
@@ -55,3 +69,13 @@ jobs:
           name: AppBackup-ipa
           path: packages/*.ipa
           if-no-files-found: error
+
+      - name: Push build log on failure
+        if: failure()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B ci-logs
+          git add -f build-log.txt
+          git commit -m "ci: build log (failure)" || true
+          git push -f origin ci-logs
