@@ -1,5 +1,7 @@
 #import <Foundation/Foundation.h>
 
+NS_ASSUME_NONNULL_BEGIN
+
 @interface TBInstalledApp : NSObject
 
 @property (nonatomic, copy) NSString *bundleID;
@@ -24,3 +26,5 @@
 + (NSString *)accessDiagnosis;
 
 @end
+
+NS_ASSUME_NONNULL_END

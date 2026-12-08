@@ -15,7 +15,8 @@ Toolbox_FILES = main.m \
 
 Toolbox_FRAMEWORKS = UIKit Foundation QuartzCore
 Toolbox_LIBRARIES = z
-Toolbox_CFLAGS = -fobjc-arc -Wall -Wno-unused-parameter
+# -Wno-nullability-completeness：不同 clang 版本对可空性标注的严格程度不同，避免阻断构建
+Toolbox_CFLAGS = -fobjc-arc -Wall -Wno-unused-parameter -Wno-nullability-completeness
 # 越狱/TrollStore 环境需要放开沙盒，才能读写其它 App 的数据容器
 Toolbox_CODESIGN_FLAGS = -Sentitlements.plist
 Toolbox_INSTALL_PATH = /Applications
