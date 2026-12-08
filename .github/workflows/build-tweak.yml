@@ -74,23 +74,27 @@ jobs:
 
       - name: Export dylib for TrollFools
         run: |
-          set -e
-          rm -rf dist
-          mkdir -p dist
-          dpkg-deb -x tweak/packages/*_iphoneos-arm64.deb dist/deb
-          DYLIB="$(find dist/deb -name 'UITapTweak.dylib' | head -n1)"
-          test -n "$DYLIB"
-          cp "$DYLIB" dist/UITapTweak.dylib
-          echo "=== dylib ==="
-          ls -lh dist/UITapTweak.dylib
-          echo "=== libsubstrate 依赖检查 ==="
-          if strings dist/UITapTweak.dylib | grep -qi substrate; then
-            echo "WARN: 仍引用 libsubstrate（TrollFools 环境可能加载失败）"
-          else
-            echo "OK: 不依赖 libsubstrate，可在 TrollFools 中注入"
-          fi
-          ( cd dist && zip -qry UITapTweak-dylib.zip UITapTweak.dylib )
-          ls -lh dist/UITapTweak-dylib.zip
+          set -euo pipefail
+          {
+            rm -rf dist
+            mkdir -p dist
+            dpkg-deb -x tweak/packages/*_iphoneos-arm64.deb dist/deb
+            DYLIB="$(find dist/deb -name 'UITapTweak.dylib' | head -n1)"
+            test -n "$DYLIB"
+            cp "$DYLIB" dist/UITapTweak.dylib
+            echo "=== dylib ==="
+            ls -lh dist/UITapTweak.dylib
+            echo "=== libsubstrate 依赖检查 ==="
+            if strings dist/UITapTweak.dylib | grep -qi substrate; then
+              echo "WARN: 仍引用 libsubstrate（TrollFools 环境可能加载失败）"
+            else
+              echo "OK: 不依赖 libsubstrate，可在 TrollFools 中注入"
+            fi
+            echo "=== 依赖清单（前 20 行）==="
+            strings dist/UITapTweak.dylib | grep -E '^/usr/lib|^/System/Library|@rpath' | sort -u | head -n 20 || true
+            ( cd dist && zip -qry UITapTweak-dylib.zip UITapTweak.dylib )
+            ls -lh dist/UITapTweak-dylib.zip
+          } 2>&1 | tee -a build-log.txt
 
       - name: Upload deb
         uses: actions/upload-artifact@v4
