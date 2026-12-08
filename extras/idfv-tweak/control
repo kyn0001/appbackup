@@ -1,0 +1,9 @@
+Package: com.zoo.idfvtweak
+Name: IDFV Tweak (Debug)
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Description: Pins UIDevice.identifierForVendor for your own app during testing. Only applies to the bundle id listed in IdfvTweak.plist.
+Maintainer: Zoo
+Author: Zoo
+Section: Tweaks
+Depends: mobilesubstrate

@@ -1,0 +1,74 @@
+name: Build IDFV Tweak
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: 'Target bundle id (your own app)'
+        required: true
+        default: 'com.example.yourapp'
+  push:
+    paths:
+      - 'extras/idfv-tweak/**'
+      - '.github/workflows/build-tweak.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Setup Theos (toolchain + SDK)
+        uses: Randomblock1/theos-action@v1
+
+      - name: Apply target bundle id
+        env:
+          BUNDLE_ID: ${{ inputs.bundle_id || 'com.example.yourapp' }}
+        run: |
+          python3 - <<'PY'
+          import os, re, pathlib
+          bid = os.environ["BUNDLE_ID"].strip()
+          if not re.fullmatch(r"[A-Za-z0-9._-]+", bid):
+              raise SystemExit("invalid bundle id: " + bid)
+          path = pathlib.Path("extras/idfv-tweak/IdfvTweak.plist")
+          text = path.read_text()
+          text = re.sub(r'Bundles\s*=\s*\(\s*"[^"]*"', 'Bundles = (\n\t\t\t"%s"' % bid, text, count=1)
+          path.write_text(text)
+          print(text)
+          PY
+
+      - name: Build tweak
+        run: |
+          set +e
+          make -C extras/idfv-tweak package FINALPACKAGE=1 2>&1 | tee build-log.txt
+          STATUS=${PIPESTATUS[0]}
+          echo "make exit=$STATUS" | tee -a build-log.txt
+          exit $STATUS
+
+      - name: Upload deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: idfv-tweak-deb
+          path: extras/idfv-tweak/packages/*.deb
+          if-no-files-found: error
+
+      - name: Push build log
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan ci-logs-tweak
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          git add -f build-log.txt
+          git commit -m "ci: tweak build log (${{ job.status }})" || true
+          git push -f origin ci-logs-tweak
