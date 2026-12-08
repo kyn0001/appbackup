@@ -24,12 +24,6 @@ jobs:
       - name: Setup Theos (toolchain + SDK)
         uses: Randomblock1/theos-action@v1
 
-      - name: Show toolchain
-        run: |
-          echo "THEOS=${THEOS:-$HOME/theos}"
-          ls "${THEOS:-$HOME/theos}" || true
-          ls "${THEOS:-$HOME/theos}/toolchain/linux" 2>/dev/null || true
-
       - name: Build deb
         run: |
           set +e
@@ -47,20 +41,49 @@ jobs:
       - name: Package IPA
         run: bash ./scripts/make-ipa.sh 2>&1 | tee -a build-log.txt
 
-      - name: Upload IPA
-        uses: actions/upload-artifact@v4
-        with:
-          name: AppBackup-ipa
-          path: packages/*.ipa
-          if-no-files-found: error
+      - name: Verify IPA structure
+        run: |
+          set -e
+          {
+            echo "=== deb 内容 ==="
+            dpkg-deb -c packages/*.deb | head -n 60
+            echo "=== ipa 内容 ==="
+            unzip -l packages/Toolbox.ipa
+            echo "=== Info.plist 前 25 行 ==="
+            unzip -p packages/Toolbox.ipa Payload/Toolbox.app/Info.plist | head -n 25
+          } 2>&1 | tee -a build-log.txt
 
-      - name: Push build log on failure
-        if: failure()
+          if ! unzip -l packages/Toolbox.ipa | grep -q "Payload/Toolbox.app/Info.plist"; then
+            echo "!! ipa 中缺少 Payload/Toolbox.app/Info.plist"
+            exit 1
+          fi
+          echo "ipa 结构校验通过"
+
+      - name: Push build log
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --orphan ci-logs
           git rm -rf --cached . >/dev/null 2>&1 || true
           git add -f build-log.txt
-          git commit -m "ci: build log (failure)" || true
+          git commit -m "ci: build log (${{ job.status }})" || true
           git push -f origin ci-logs
+
+      - name: Publish Release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create latest packages/Toolbox.ipa \
+            --title "Latest build" \
+            --notes "自动构建 · 提交 ${GITHUB_SHA}" \
+            --latest
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: AppBackup-ipa
+          path: packages/*.ipa
+          if-no-files-found: error

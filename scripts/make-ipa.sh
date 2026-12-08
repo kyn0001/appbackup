@@ -24,14 +24,23 @@ rm -rf build/ipa
 mkdir -p build/ipa
 dpkg-deb -x "$DEB" build/ipa
 
-APP=$(find build/ipa -type d -name '*.app' | head -n 1)
+APP=$(find build/ipa -type d -name '*.app' | grep -v '/Payload/' | head -n 1)
 if [ -z "$APP" ]; then
-	echo "!! deb 中找不到 .app"
+	echo "!! deb 中找不到 .app，deb 内容如下："
+	dpkg-deb -c "$DEB" | head -n 40
 	exit 1
 fi
 
 APP_NAME=$(basename "$APP" .app)
-echo "==> 找到应用：$APP_NAME.app"
+echo "==> 找到应用：$APP"
+
+if [ ! -f "$APP/Info.plist" ]; then
+	echo "!! $APP 内没有 Info.plist，deb 内容如下："
+	dpkg-deb -c "$DEB" | head -n 40
+	exit 1
+fi
+
+echo "==> Info.plist 存在，开始组装 Payload"
 
 mkdir -p build/ipa/Payload
 rm -rf "build/ipa/Payload/$APP_NAME.app"
