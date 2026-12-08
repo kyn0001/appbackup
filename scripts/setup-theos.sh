@@ -7,6 +7,7 @@ sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
 	clang build-essential libssl-dev libplist-dev libplist++-dev \
 	fakeroot dpkg-dev zip unzip git curl ca-certificates
+sudo apt-get install -y ldid || true
 
 export THEOS="${THEOS:-$HOME/theos}"
 
@@ -15,11 +16,23 @@ if [ ! -d "$THEOS" ]; then
 	git clone --depth=1 --recursive https://github.com/theos/theos.git "$THEOS"
 fi
 
+if [ ! -f "$THEOS/makefiles/common.mk" ]; then
+	echo "!! Theos 目录不完整，请删除 $THEOS 后重试"
+	exit 1
+fi
+
 if ! ls "$THEOS"/sdks/iPhoneOS*.sdk >/dev/null 2>&1; then
-	echo "==> 下载 iPhoneOS SDK"
-	mkdir -p "$THEOS/sdks"
-	curl -sL https://github.com/theos/sdks/archive/refs/heads/master.tar.gz -o /tmp/theos-sdks.tar.gz
-	tar -xzf /tmp/theos-sdks.tar.gz -C "$THEOS/sdks" --strip-components=1
+	echo "==> 只拉取单个 iPhoneOS SDK（避免下载整仓）"
+	rm -rf "$THEOS/sdks"
+	git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$THEOS/sdks"
+	cd "$THEOS/sdks"
+	SDK=$(git ls-tree --name-only -d HEAD | grep -E '^iPhoneOS1[45]\..*\.sdk$' | sort -V | tail -n1)
+	if [ -z "$SDK" ]; then
+		SDK=$(git ls-tree --name-only -d HEAD | grep -E '^iPhoneOS.*\.sdk$' | sort -V | tail -n1)
+	fi
+	echo "==> 使用 SDK: $SDK"
+	git sparse-checkout set "$SDK"
+	cd - >/dev/null
 fi
 
 cat <<EOF

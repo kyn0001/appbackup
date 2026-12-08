@@ -19,18 +19,35 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             clang build-essential libssl-dev libplist-dev libplist++-dev \
             fakeroot dpkg-dev zip unzip git curl ca-certificates
+          sudo apt-get install -y ldid || true
 
       - name: Setup Theos
         run: |
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
           git clone --depth=1 --recursive https://github.com/theos/theos.git "$HOME/theos"
-          mkdir -p "$HOME/theos/sdks"
-          curl -sL https://github.com/theos/sdks/archive/refs/heads/master.tar.gz -o /tmp/theos-sdks.tar.gz
-          tar -xzf /tmp/theos-sdks.tar.gz -C "$HOME/theos/sdks" --strip-components=1
           echo "$HOME/theos/bin" >> "$GITHUB_PATH"
 
+          test -f "$HOME/theos/makefiles/common.mk" || { echo "Theos 克隆不完整"; exit 1; }
+
+          # 只取一个 SDK，避免下载整个 theos/sdks 仓库
+          git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$HOME/theos/sdks"
+
+          cd "$HOME/theos/sdks"
+          SDK=$(git ls-tree --name-only -d HEAD | grep -E '^iPhoneOS1[45]\..*\.sdk$' | sort -V | tail -n1)
+          if [ -z "$SDK" ]; then
+            SDK=$(git ls-tree --name-only -d HEAD | grep -E '^iPhoneOS.*\.sdk$' | sort -V | tail -n1)
+          fi
+          echo "使用 SDK: $SDK"
+          git sparse-checkout set "$SDK"
+
+          ls -d "$HOME/theos/sdks"/*.sdk
+
       - name: Build deb
-        run: make package FINALPACKAGE=1
+        run: |
+          echo "THEOS=$THEOS"
+          ls "$THEOS/sdks"
+          make --version | head -n1
+          make package FINALPACKAGE=1
 
       - name: Package IPA
         run: bash ./scripts/make-ipa.sh
