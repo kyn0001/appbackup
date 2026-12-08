@@ -422,7 +422,7 @@
 - (void)confirmRestoreSnapshot:(TBSnapshot *)snapshot {
 	UIAlertController *alert = [UIAlertController alertControllerWithTitle:
 		[NSString stringWithFormat:@"恢复到「%@」？", snapshot.name]
-	                                                             message:@"会先结束目标 App，再用这份快照覆盖它当前的数据。\n如果当前账号还没保存，请先新建一份快照。"
+	                                                             message:@"会先结束目标 App，然后把这份快照里的文件逐个覆盖回去，不会删除快照之外的数据。\n如果当前账号还没保存，建议先新建一份快照。"
 	                                                      preferredStyle:UIAlertControllerStyleAlert];
 	[alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
 	[alert addAction:[UIAlertAction actionWithTitle:@"恢复" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {

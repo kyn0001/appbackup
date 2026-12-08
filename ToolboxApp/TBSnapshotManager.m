@@ -410,36 +410,82 @@ static int TBKillProcessNamed(NSString *executableName, BOOL *wasRunning) {
 		usleep(500 * 1000);
 	}
 
-	// 2. 逐顶层项整体替换（保留容器元数据，不破坏容器身份）
-	NSArray<NSString *> *topItems = [fileManager contentsOfDirectoryAtPath:filesDirectory error:NULL];
+	// 2. 文件级合并覆盖：
+	//    只把快照里存在的文件逐个覆盖到目标容器，绝不删除快照之外的任何文件。
+	//    这样「仅登录数据」快照不会误删 Application Support / 数据库等数据，
+	//    避免恢复后目标 App 掉登录。
 	NSUInteger done = 0;
 	NSUInteger failed = 0;
+	NSMutableArray<NSString *> *stack = [NSMutableArray arrayWithObject:filesDirectory];
 
-	for (NSString *item in topItems) {
-		if ([item isEqualToString:kTBContainerMetadataName]) {
+	while (stack.count > 0) {
+		NSString *current = stack.lastObject;
+		[stack removeLastObject];
+
+		NSArray<NSString *> *children = [fileManager contentsOfDirectoryAtPath:current error:NULL];
+		if (!children) {
+			failed++;
 			continue;
 		}
-		NSString *sourcePath = [filesDirectory stringByAppendingPathComponent:item];
-		NSString *destinationPath = [container stringByAppendingPathComponent:item];
 
-		[fileManager removeItemAtPath:destinationPath error:NULL];
+		for (NSString *child in children) {
+			NSString *sourcePath = [current stringByAppendingPathComponent:child];
+			NSDictionary *attributes = [fileManager attributesOfItemAtPath:sourcePath error:NULL];
+			if (!attributes) {
+				failed++;
+				continue;
+			}
 
-		NSError *copyError = nil;
-		if (![fileManager copyItemAtPath:sourcePath toPath:destinationPath error:&copyError]) {
-			failed++;
-		}
+			NSString *type = attributes[NSFileType];
+			if ([type isEqualToString:NSFileTypeDirectory]) {
+				[stack addObject:sourcePath];
+				continue;
+			}
+			if (![type isEqualToString:NSFileTypeRegular]) {
+				continue;
+			}
+			if (sourcePath.length <= filesDirectory.length + 1) {
+				continue;
+			}
 
-		done++;
-		if (progress) {
-			progress(done, item);
+			NSString *relative = [sourcePath substringFromIndex:filesDirectory.length + 1];
+			if ([relative isEqualToString:kTBContainerMetadataName]) {
+				continue;
+			}
+
+			NSString *destinationPath = [container stringByAppendingPathComponent:relative];
+
+			[fileManager createDirectoryAtPath:[destinationPath stringByDeletingLastPathComponent]
+			        withIntermediateDirectories:YES
+			                         attributes:nil
+			                              error:NULL];
+			// 覆盖前只删这一个目标文件，目录结构保留
+			[fileManager removeItemAtPath:destinationPath error:NULL];
+
+			NSError *copyError = nil;
+			if (![fileManager copyItemAtPath:sourcePath toPath:destinationPath error:&copyError]) {
+				failed++;
+			}
+
+			done++;
+			if (progress) {
+				progress(done, relative);
+			}
 		}
 	}
 
 	if (failed > 0) {
 		if (error) {
 			*error = TBSnapshotError([NSString stringWithFormat:
-				@"有 %lu 个目录写回失败。请确保目标 App 已完全退出、且本 App 具备容器写入权限。",
+				@"有 %lu 个文件写回失败。请确保目标 App 已完全退出、且本 App 具备容器写入权限。",
 				(unsigned long)failed]);
+		}
+		return NO;
+	}
+
+	if (done == 0) {
+		if (error) {
+			*error = TBSnapshotError(@"快照里没有可写回的文件");
 		}
 		return NO;
 	}
