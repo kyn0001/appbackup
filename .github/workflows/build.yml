@@ -21,54 +21,14 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Install build dependencies
+      - name: Setup Theos (toolchain + SDK)
+        uses: Randomblock1/theos-action@v1
+
+      - name: Show toolchain
         run: |
-          node --version
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            clang build-essential libssl-dev libplist-dev libplist++-dev \
-            fakeroot dpkg-dev zip unzip git curl ca-certificates xz-utils
-
-      - name: Setup Theos
-        run: |
-          set -euo pipefail
-          {
-            echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
-            git clone --depth=1 --recursive https://github.com/theos/theos.git "$HOME/theos"
-            git -C "$HOME/theos" submodule update --init --recursive || true
-            echo "$HOME/theos/bin" >> "$GITHUB_PATH"
-
-            echo "=== theos 目录 ==="
-            ls "$HOME/theos"
-            cat "$HOME/theos/.gitmodules" || true
-
-            echo "=== 安装 theos/toolchain ==="
-            if [ ! -x "$HOME/theos/toolchain/linux/iphone/bin/clang" ]; then
-              curl -fL --retry 5 --retry-delay 3 -o /tmp/tc.tar.gz \
-                https://github.com/theos/toolchain/archive/refs/heads/master.tar.gz
-              ls -lh /tmp/tc.tar.gz
-              tar -tzf /tmp/tc.tar.gz | head -n 20
-              mkdir -p "$HOME/theos/toolchain"
-              tar -xzf /tmp/tc.tar.gz -C "$HOME/theos/toolchain" --strip-components=1
-            fi
-            ls "$HOME/theos/toolchain" || true
-            ls "$HOME/theos/toolchain/linux" || true
-
-            if [ ! -d "$HOME/theos/toolchain/linux/iphone" ] && [ -d "$HOME/theos/toolchain/linux/x86_64" ]; then
-              ln -s x86_64 "$HOME/theos/toolchain/linux/iphone"
-            fi
-            test -x "$HOME/theos/toolchain/linux/iphone/bin/clang"
-
-            echo "=== 安装 iPhoneOS SDK ==="
-            mkdir -p "$HOME/theos/sdks"
-            curl -fL --retry 5 --retry-delay 3 --connect-timeout 20 \
-              -o /tmp/sdks.tar.gz \
-              https://github.com/theos/sdks/archive/refs/heads/master.tar.gz
-            ls -lh /tmp/sdks.tar.gz
-            tar -tzf /tmp/sdks.tar.gz > /dev/null
-            tar -xzf /tmp/sdks.tar.gz -C "$HOME/theos/sdks" --strip-components=1
-            ls -d "$HOME/theos/sdks"/*.sdk | tail -n 5
-          } 2>&1 | tee build-log.txt
+          echo "THEOS=${THEOS:-$HOME/theos}"
+          ls "${THEOS:-$HOME/theos}" || true
+          ls "${THEOS:-$HOME/theos}/toolchain/linux" 2>/dev/null || true
 
       - name: Build deb
         run: |
@@ -77,11 +37,9 @@ jobs:
             echo "=== env ==="
             echo "THEOS=$THEOS"
             make --version | head -n1
-            "$THEOS/toolchain/linux/iphone/bin/clang" --version 2>&1 | head -n1
-            command -v ldid || echo "警告: 系统没有 ldid"
             echo "=== make package ==="
             make package FINALPACKAGE=1
-          } 2>&1 | tee -a build-log.txt
+          } 2>&1 | tee build-log.txt
           STATUS=${PIPESTATUS[0]}
           echo "make exit=$STATUS"
           exit $STATUS
@@ -101,7 +59,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B ci-logs
+          git checkout --orphan ci-logs
+          git rm -rf --cached . >/dev/null 2>&1 || true
           git add -f build-log.txt
           git commit -m "ci: build log (failure)" || true
           git push -f origin ci-logs
