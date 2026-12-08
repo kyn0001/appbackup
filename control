@@ -1,0 +1,9 @@
+Package: com.zoo.appbackup
+Name: App Backup
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Description: Multi-account login snapshot manager. Save one data snapshot per account of a chosen app and switch back at any time.
+Maintainer: Zoo
+Author: Zoo
+Section: Applications
+Depends: firmware (>= 14.0)

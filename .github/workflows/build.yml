@@ -1,0 +1,43 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang build-essential libssl-dev libplist-dev libplist++-dev \
+            fakeroot dpkg-dev zip unzip git curl ca-certificates
+
+      - name: Setup Theos
+        run: |
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          git clone --depth=1 --recursive https://github.com/theos/theos.git "$HOME/theos"
+          mkdir -p "$HOME/theos/sdks"
+          curl -sL https://github.com/theos/sdks/archive/refs/heads/master.tar.gz -o /tmp/theos-sdks.tar.gz
+          tar -xzf /tmp/theos-sdks.tar.gz -C "$HOME/theos/sdks" --strip-components=1
+          echo "$HOME/theos/bin" >> "$GITHUB_PATH"
+
+      - name: Build deb
+        run: make package FINALPACKAGE=1
+
+      - name: Package IPA
+        run: bash ./scripts/make-ipa.sh
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: AppBackup-ipa
+          path: packages/*.ipa
+          if-no-files-found: error
