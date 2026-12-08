@@ -22,18 +22,18 @@ if [ ! -f "$THEOS/makefiles/common.mk" ]; then
 fi
 
 if ! ls "$THEOS"/sdks/iPhoneOS*.sdk >/dev/null 2>&1; then
-	echo "==> 只拉取单个 iPhoneOS SDK（避免下载整仓）"
-	rm -rf "$THEOS/sdks"
-	git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$THEOS/sdks"
-	cd "$THEOS/sdks"
-	SDK=$(git ls-tree --name-only -d HEAD | grep -E '^iPhoneOS1[45]\..*\.sdk$' | sort -V | tail -n1)
-	if [ -z "$SDK" ]; then
-		SDK=$(git ls-tree --name-only -d HEAD | grep -E '^iPhoneOS.*\.sdk$' | sort -V | tail -n1)
-	fi
-	echo "==> 使用 SDK: $SDK"
-	git sparse-checkout set "$SDK"
-	cd - >/dev/null
+	echo "==> 下载 iPhoneOS SDK（整包，约 1-2 GB，耐心等待）"
+	mkdir -p "$THEOS/sdks"
+	curl -fL --retry 5 --retry-delay 3 --connect-timeout 20 \
+		-o /tmp/theos-sdks.tar.gz \
+		https://github.com/theos/sdks/archive/refs/heads/master.tar.gz
+	tar -tzf /tmp/theos-sdks.tar.gz >/dev/null
+	echo "==> 解压 SDK"
+	tar -xzf /tmp/theos-sdks.tar.gz -C "$THEOS/sdks" --strip-components=1
+	rm -f /tmp/theos-sdks.tar.gz
 fi
+
+ls -d "$THEOS"/sdks/*.sdk | head -n 5
 
 cat <<EOF
 

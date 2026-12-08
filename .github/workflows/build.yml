@@ -23,29 +23,26 @@ jobs:
 
       - name: Setup Theos
         run: |
+          set -e
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
           git clone --depth=1 --recursive https://github.com/theos/theos.git "$HOME/theos"
           echo "$HOME/theos/bin" >> "$GITHUB_PATH"
-
           test -f "$HOME/theos/makefiles/common.mk" || { echo "Theos 克隆不完整"; exit 1; }
 
-          # 只取一个 SDK，避免下载整个 theos/sdks 仓库
-          git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$HOME/theos/sdks"
-
-          cd "$HOME/theos/sdks"
-          SDK=$(git ls-tree --name-only -d HEAD | grep -E '^iPhoneOS1[45]\..*\.sdk$' | sort -V | tail -n1)
-          if [ -z "$SDK" ]; then
-            SDK=$(git ls-tree --name-only -d HEAD | grep -E '^iPhoneOS.*\.sdk$' | sort -V | tail -n1)
-          fi
-          echo "使用 SDK: $SDK"
-          git sparse-checkout set "$SDK"
-
+          mkdir -p "$HOME/theos/sdks"
+          echo "下载 SDK 包..."
+          curl -fL --retry 5 --retry-delay 3 --connect-timeout 20 \
+            -o /tmp/sdks.tar.gz \
+            https://github.com/theos/sdks/archive/refs/heads/master.tar.gz
+          ls -lh /tmp/sdks.tar.gz
+          tar -tzf /tmp/sdks.tar.gz > /dev/null
+          echo "解压 SDK..."
+          tar -xzf /tmp/sdks.tar.gz -C "$HOME/theos/sdks" --strip-components=1
           ls -d "$HOME/theos/sdks"/*.sdk
 
       - name: Build deb
         run: |
           echo "THEOS=$THEOS"
-          ls "$THEOS/sdks"
           make --version | head -n1
           make package FINALPACKAGE=1
 
