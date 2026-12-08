@@ -263,8 +263,9 @@
 	NSString *time = [self.dateFormatter stringFromDate:snapshot.createdAt] ?: @"";
 	NSString *size = [NSByteCountFormatter stringFromByteCount:(long long)snapshot.totalBytes
 	                                               countStyle:NSByteCountFormatterCountStyleFile];
-	cell.detailTextLabel.text = [NSString stringWithFormat:@"%@ · %lu 个文件 · %@",
-	                                                       time, (unsigned long)snapshot.fileCount, size];
+	NSString *scopeTag = (snapshot.scope == TBSnapshotScopeLogin) ? @"仅登录" : @"全部";
+	cell.detailTextLabel.text = [NSString stringWithFormat:@"%@ · %@ · %lu 个文件 · %@",
+	                                                       time, scopeTag, (unsigned long)snapshot.fileCount, size];
 	cell.detailTextLabel.textColor = [UIColor secondaryLabelColor];
 	return cell;
 }
@@ -381,14 +382,16 @@
 	}
 
 	TBInstalledApp *app = self.app;
-	BOOL excludeCaches = [TBStore sharedStore].excludeCaches;
-	TBProgressHUD *hud = [TBProgressHUD showInView:self.view title:@"正在保存当前账号…"];
+	TBSnapshotScope scope = [TBStore sharedStore].snapshotScope;
+	TBProgressHUD *hud = [TBProgressHUD showInView:self.view
+	                                        title:(scope == TBSnapshotScopeLogin ? @"正在保存登录数据…"
+	                                                                            : @"正在保存全部数据…")];
 
 	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
 		NSError *error = nil;
 		TBSnapshot *snapshot = [[TBSnapshotManager sharedManager] createSnapshotForApp:app
 		                                                                         name:trimmed
-		                                                                excludeCaches:excludeCaches
+		                                                                        scope:scope
 		                                                                     progress:^(NSUInteger done, NSString *item) {
 			[hud updateText:[NSString stringWithFormat:@"已复制 %lu 个文件\n%@", (unsigned long)done, item.lastPathComponent]];
 		}
@@ -397,7 +400,13 @@
 		dispatch_async(dispatch_get_main_queue(), ^{
 			[hud hide];
 			if (!snapshot) {
-				[self showAlertWithTitle:@"保存失败" message:error.localizedDescription ?: @"未知错误"];
+				NSString *message = error.localizedDescription ?: @"未知错误";
+				if (scope == TBSnapshotScopeLogin) {
+					message = [message stringByAppendingString:
+						@"\n\n提示：当前范围是「仅登录数据」。若该 App 把登录信息放在别的目录，"
+						@"可在「设置 → 备份范围」改为「全部数据」后重试。"];
+				}
+				[self showAlertWithTitle:@"保存失败" message:message];
 				return;
 			}
 			[self reloadContent];

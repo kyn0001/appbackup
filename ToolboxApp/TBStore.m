@@ -2,7 +2,7 @@
 #import <UIKit/UIKit.h>
 
 static NSString *const kTBAppearanceKey = @"TB.appearance";
-static NSString *const kTBExcludeCachesKey = @"TB.excludeCaches";
+static NSString *const kTBSnapshotScopeKey = @"TB.snapshotScope";
 static NSString *const kTBTargetBundleIDKey = @"TB.targetBundleID";
 static NSString *const kTBTargetDisplayNameKey = @"TB.targetDisplayName";
 
@@ -27,8 +27,7 @@ static NSString *const kTBTargetDisplayNameKey = @"TB.targetDisplayName";
 		_defaults = [NSUserDefaults standardUserDefaults];
 		_appearance = (TBAppearance)[_defaults integerForKey:kTBAppearanceKey];
 
-		id stored = [_defaults objectForKey:kTBExcludeCachesKey];
-		_excludeCaches = stored ? [_defaults boolForKey:kTBExcludeCachesKey] : YES;
+		_snapshotScope = (TBSnapshotScope)[_defaults integerForKey:kTBSnapshotScopeKey];
 
 		_targetBundleID = [_defaults stringForKey:kTBTargetBundleIDKey];
 		_targetDisplayName = [_defaults stringForKey:kTBTargetDisplayNameKey];
@@ -43,9 +42,9 @@ static NSString *const kTBTargetDisplayNameKey = @"TB.targetDisplayName";
 	[self applyAppearance];
 }
 
-- (void)setExcludeCaches:(BOOL)excludeCaches {
-	_excludeCaches = excludeCaches;
-	[self.defaults setBool:excludeCaches forKey:kTBExcludeCachesKey];
+- (void)setSnapshotScope:(TBSnapshotScope)snapshotScope {
+	_snapshotScope = snapshotScope;
+	[self.defaults setInteger:snapshotScope forKey:kTBSnapshotScopeKey];
 	[self.defaults synchronize];
 }
 

@@ -1,5 +1,6 @@
 #import <Foundation/Foundation.h>
 #import "TBAppScanner.h"
+#import "TBStore.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -12,6 +13,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) NSUInteger fileCount;
 @property (nonatomic) unsigned long long totalBytes;
 @property (nonatomic, copy) NSString *directory;   // 快照根目录（内含 files/ 与 meta.plist）
+@property (nonatomic) TBSnapshotScope scope;       // 创建时使用的备份范围
 
 @end
 
@@ -28,7 +30,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// 创建快照：把目标 App 的数据容器复制一份（不改变原数据，不影响当前登录）
 - (nullable TBSnapshot *)createSnapshotForApp:(TBInstalledApp *)app
                                          name:(NSString *)name
-                                excludeCaches:(BOOL)excludeCaches
+                                        scope:(TBSnapshotScope)scope
                                      progress:(void (^_Nullable)(NSUInteger done, NSString *currentItem))progress
                                         error:(NSError *_Nullable *_Nullable)error;
 

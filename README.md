@@ -111,9 +111,10 @@ make THEOS_PACKAGE_SCHEME=rootless package FINALPACKAGE=1
 ## 四、使用（多账号切换流程）
 
 1. 打开「应用备份」→ **应用** Tab → 选中你要管理的那个 App。
-2. 在目标 App 里登录 **账号 A**，回到本工具 → **账号** Tab → 右上角 **+** → 输入「账号 A」→ 保存。
-3. 在目标 App 里退出登录，换 **账号 B** 登录 → 回到本工具 → **+** → 输入「账号 B」。
-4. 想切回账号 A：**账号** Tab → 点「账号 A」→「恢复到此账号」
+2. 到 **设置 → 快照 → 备份范围**，确认是「仅登录数据」（默认，体积小到几百 KB）。
+3. 在目标 App 里登录 **账号 A**，回到本工具 → **账号** Tab → 右上角 **+** → 输入「账号 A」→ 保存。
+4. 在目标 App 里退出登录，换 **账号 B** 登录 → 回到本工具 → **+** → 输入「账号 B」。
+5. 想切回账号 A：**账号** Tab → 点「账号 A」→「恢复到此账号」
    → 工具会自动结束目标 App 并写回数据 → 手动打开目标 App 即可。
 
 其他操作：
@@ -124,7 +125,7 @@ make THEOS_PACKAGE_SCHEME=rootless package FINALPACKAGE=1
 | 导出为 zip | 账号列表 → 点快照 → 导出 zip（随后弹出系统分享） |
 | 删除单份快照 | 左滑删除，或点开后的「删除」 |
 | 清空全部快照 | 设置 → 快照 → 清空全部快照 |
-| 排除缓存 | 设置 → 快照 → 创建时排除缓存（默认开） |
+| 备份范围 | 设置 → 快照 → 备份范围（默认「仅登录数据」） |
 
 **在电脑上取文件**：iOS「文件」App → 我的 iPhone → 应用备份 → `Snapshots/` 或 `Exports/`。
 
@@ -142,10 +143,10 @@ scripts/make-ipa.sh           deb → ipa
 ToolboxApp/
 ├── Makefile                  应用子工程（链接 zlib、挂 entitlements）
 ├── entitlements.plist        越狱权限声明
-├── Toolbox-Info.plist        应用信息（含文件共享导出）
+├── Info.plist                应用信息（含文件共享导出，经 RESOURCE_FILES 装入 bundle）
 ├── main.m                    入口
 ├── AppDelegate.m             三 Tab：账号 / 应用 / 设置
-├── TBStore.m                 偏好设置（外观、排除缓存、目标 App）
+├── TBStore.m                 偏好设置（外观、备份范围、目标 App）
 ├── TBAppScanner.m            扫描已安装 App 与数据容器映射
 ├── TBSnapshotManager.m       快照创建 / 恢复 / 导出 / 删除
 ├── TBZipWriter.m             极简 zip 写入（store 模式 + CRC32）
@@ -173,10 +174,22 @@ ToolboxApp/
 目标 App 没被完全结束，或没有容器写权限。确认 App 已退出后重试；
 若权限正常仍失败，检查目标 App 是否使用了数据保护（Data Protection）导致文件不可读。
 
-**快照很大**
-默认会跳过 `tmp/`、`Library/Caches`、`Library/Logs`、`Library/SplashBoard`。
-仍很大时说明目标 App 的媒体缓存放在不被排除的目录里，可按需在
-[`TBSnapshotManager.m`](ToolboxApp/TBSnapshotManager.m) 的 `shouldSkipRelativePath:` 中补充规则。
+**快照太大 / 占用空间多**
+默认范围是「仅登录数据」，只采集登录相关目录：
+
+- `Library/Preferences`（NSUserDefaults，最常见的登录标记）
+- `Library/Cookies`、`Library/WebKit`（WebView 的 cookie / localStorage）
+- `Library/SyncedPreferences`
+- `Library/Application Support`
+- 容器根、`Documents/`、`Library/` 下的 `plist / json / db / sqlite / cfg`
+
+并带体积护栏：**单文件 > 8 MB 跳过，合计 > 64 MB 停止**，所以一份快照通常只有几百 KB。
+需要整份数据时，到「设置 → 备份范围」切成「全部数据」；两种范围都会排除
+`tmp/`、`Library/Caches`、`Library/Logs`、`Library/SplashBoard`。
+
+**「仅登录数据」恢复后没切过去**
+说明该 App 把登录信息放在了白名单之外（例如某个自定义目录的大数据库），
+或登录态本身在 Keychain 里。可以把范围改为「全部数据」重存一份再试。
 
 ---
 

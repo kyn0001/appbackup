@@ -6,7 +6,7 @@
 
 @property (nonatomic, strong) UITableView *tableView;
 
-- (void)cacheSwitchChanged:(UISwitch *)sender;
+- (void)chooseSnapshotScope;
 - (void)confirmClearSnapshots;
 
 @end
@@ -45,8 +45,9 @@
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
 	if (section == 1) {
-		return @"快照保存在本应用 Documents/Snapshots 下，可在「文件」App 的「应用备份」目录中直接取出。"
-		       @"恢复快照会先结束目标 App，再把该账号的数据整体写回。";
+		return @"「仅登录数据」只备份 Preferences、Cookies、WebKit、SyncedPreferences 等登录相关文件，"
+		       @"并限制单文件 ≤ 8 MB、合计 ≤ 64 MB，快照通常只有几百 KB。"
+		       @"「全部数据」会连 Documents 与数据库一起备份（仍排除缓存），体积可能很大。";
 	}
 	if (section == 2) {
 		return @"仅备份本机上目标 App 数据容器中的文件（Documents / Library 等），"
@@ -85,13 +86,10 @@
 		}
 	} else if (indexPath.section == 1) {
 		if (indexPath.row == 0) {
-			cell.textLabel.text = @"创建时排除缓存";
-			cell.selectionStyle = UITableViewCellSelectionStyleNone;
-			UISwitch *toggle = [[UISwitch alloc] init];
-			toggle.on = [TBStore sharedStore].excludeCaches;
-			toggle.onTintColor = [UIColor systemOrangeColor];
-			[toggle addTarget:self action:@selector(cacheSwitchChanged:) forControlEvents:UIControlEventValueChanged];
-			cell.accessoryView = toggle;
+			BOOL onlyLogin = ([TBStore sharedStore].snapshotScope == TBSnapshotScopeLogin);
+			cell.textLabel.text = @"备份范围";
+			cell.detailTextLabel.text = onlyLogin ? @"仅登录数据" : @"全部数据";
+			cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
 		} else {
 			NSByteCountFormatter *formatter = [[NSByteCountFormatter alloc] init];
 			formatter.countStyle = NSByteCountFormatterCountStyleFile;
@@ -125,6 +123,8 @@
 	if (indexPath.section == 0) {
 		[TBStore sharedStore].appearance = (TBAppearance)indexPath.row;
 		[tableView reloadData];
+	} else if (indexPath.section == 1 && indexPath.row == 0) {
+		[self chooseSnapshotScope];
 	} else if (indexPath.section == 1 && indexPath.row == 1) {
 		[self confirmClearSnapshots];
 	}
@@ -132,8 +132,30 @@
 
 #pragma mark - Actions
 
-- (void)cacheSwitchChanged:(UISwitch *)sender {
-	[TBStore sharedStore].excludeCaches = sender.on;
+- (void)chooseSnapshotScope {
+	UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"备份范围"
+	                                                               message:@"「仅登录数据」体积小，适合多数场景。"
+	                                                        preferredStyle:UIAlertControllerStyleActionSheet];
+
+	NSString *loginTitle = ([TBStore sharedStore].snapshotScope == TBSnapshotScopeLogin)
+		? @"✓ 仅登录数据（推荐）" : @"仅登录数据（推荐）";
+	NSString *everythingTitle = ([TBStore sharedStore].snapshotScope == TBSnapshotScopeEverything)
+		? @"✓ 全部数据" : @"全部数据";
+
+	[sheet addAction:[UIAlertAction actionWithTitle:loginTitle style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+		[TBStore sharedStore].snapshotScope = TBSnapshotScopeLogin;
+		[self.tableView reloadData];
+	}]];
+	[sheet addAction:[UIAlertAction actionWithTitle:everythingTitle style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+		[TBStore sharedStore].snapshotScope = TBSnapshotScopeEverything;
+		[self.tableView reloadData];
+	}]];
+	[sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+
+	sheet.popoverPresentationController.sourceView = self.view;
+	sheet.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds),
+	                                                           CGRectGetMidY(self.view.bounds), 1, 1);
+	[self presentViewController:sheet animated:YES completion:nil];
 }
 
 - (void)confirmClearSnapshots {

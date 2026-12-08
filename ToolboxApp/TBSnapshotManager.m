@@ -36,6 +36,50 @@ static BOOL TBRelativePathMatches(NSString *relative, NSString *prefix) {
 	return [relative hasPrefix:[prefix stringByAppendingString:@"/"]];
 }
 
+/// 登录数据体积护栏
+static const unsigned long long kTBMaxLoginFileBytes = 8ULL * 1024 * 1024;   // 单文件 8 MB
+static const unsigned long long kTBMaxLoginTotalBytes = 64ULL * 1024 * 1024;  // 合计 64 MB
+
+/// 登录态常见存放目录
+static BOOL TBPathIsLoginDirectory(NSString *relative) {
+	return TBRelativePathMatches(relative, @"Library/Preferences") ||
+	       TBRelativePathMatches(relative, @"Library/Cookies") ||
+	       TBRelativePathMatches(relative, @"Library/SyncedPreferences") ||
+	       TBRelativePathMatches(relative, @"Library/WebKit") ||
+	       TBRelativePathMatches(relative, @"Library/Application Support");
+}
+
+/// 容器根 / Documents / Library 下的配置文件也算登录数据
+static BOOL TBPathIsConfigFile(NSString *relative) {
+	static NSSet<NSString *> *extensions = nil;
+	static dispatch_once_t onceToken;
+	dispatch_once(&onceToken, ^{
+		extensions = [NSSet setWithArray:@[ @"plist", @"json", @"db", @"sqlite", @"sqlite3", @"cfg", @"conf" ]];
+	});
+	if (![extensions containsObject:relative.pathExtension.lowercaseString]) {
+		return NO;
+	}
+	NSArray<NSString *> *components = [relative componentsSeparatedByString:@"/"];
+	if (components.count == 1) {
+		return YES;
+	}
+	if (components.count == 2) {
+		NSString *top = components.firstObject;
+		return [top isEqualToString:@"Documents"] || [top isEqualToString:@"Library"];
+	}
+	return NO;
+}
+
+static BOOL TBShouldIncludeLoginFile(NSString *relative) {
+	return TBPathIsLoginDirectory(relative) || TBPathIsConfigFile(relative);
+}
+
+static BOOL TBShouldEnterLoginDirectory(NSString *relative) {
+	return TBPathIsLoginDirectory(relative) ||
+	       [relative isEqualToString:@"Documents"] ||
+	       [relative isEqualToString:@"Library"];
+}
+
 /// 结束名为 executableName 的进程（p_comm 截断到 16 字节）
 static int TBKillProcessNamed(NSString *executableName, BOOL *wasRunning) {
 	if (executableName.length == 0) {
@@ -134,6 +178,7 @@ static int TBKillProcessNamed(NSString *executableName, BOOL *wasRunning) {
 	snapshot.createdAt = meta[@"createdAt"] ?: [NSDate date];
 	snapshot.fileCount = [meta[@"fileCount"] unsignedIntegerValue];
 	snapshot.totalBytes = [meta[@"totalBytes"] unsignedLongLongValue];
+	snapshot.scope = (TBSnapshotScope)[meta[@"scope"] integerValue];
 	return snapshot;
 }
 
@@ -165,7 +210,7 @@ static int TBKillProcessNamed(NSString *executableName, BOOL *wasRunning) {
 
 - (TBSnapshot *)createSnapshotForApp:(TBInstalledApp *)app
                                 name:(NSString *)name
-                       excludeCaches:(BOOL)excludeCaches
+                               scope:(TBSnapshotScope)scope
                             progress:(void (^)(NSUInteger, NSString *))progress
                                error:(NSError **)error {
 	NSString *container = app.dataContainerPath;
@@ -249,7 +294,10 @@ static int TBKillProcessNamed(NSString *executableName, BOOL *wasRunning) {
 			NSString *destinationPath = [filesDirectory stringByAppendingPathComponent:relative];
 
 			if ([type isEqualToString:NSFileTypeDirectory]) {
-				if (excludeCaches && [self shouldSkipRelativePath:relative]) {
+				if ([self shouldSkipRelativePath:relative]) {
+					continue; // 缓存类目录在任何范围下都不备份
+				}
+				if (scope == TBSnapshotScopeLogin && !TBShouldEnterLoginDirectory(relative)) {
 					continue;
 				}
 				if (![fileManager createDirectoryAtPath:destinationPath
@@ -266,6 +314,18 @@ static int TBKillProcessNamed(NSString *executableName, BOOL *wasRunning) {
 			if (![type isEqualToString:NSFileTypeRegular]) {
 				skipped++;
 				continue;
+			}
+
+			if (scope == TBSnapshotScopeLogin) {
+				if (!TBShouldIncludeLoginFile(relative)) {
+					skipped++;
+					continue;
+				}
+				unsigned long long fileBytes = [attributes[NSFileSize] unsignedLongLongValue];
+				if (fileBytes > kTBMaxLoginFileBytes || bytes + fileBytes > kTBMaxLoginTotalBytes) {
+					skipped++; // 体积护栏：登录范围内的超大文件跳过
+					continue;
+				}
 			}
 
 			[fileManager createDirectoryAtPath:[destinationPath stringByDeletingLastPathComponent]
@@ -306,6 +366,7 @@ static int TBKillProcessNamed(NSString *executableName, BOOL *wasRunning) {
 		@"totalBytes": @(bytes),
 		@"skipped": @(skipped),
 		@"bundleID": app.bundleID,
+		@"scope": @(scope),
 	};
 	[meta writeToFile:[snapshotDirectory stringByAppendingPathComponent:kTBMetaFileName] atomically:YES];
 
