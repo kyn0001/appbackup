@@ -1,0 +1,9 @@
+Package: com.zoo.uitaptweak
+Name: UI Tap Tweak (Debug)
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Description: Debug-only UI automation helper for your own app: dump the view tree and tap elements by accessibility identifier.
+Maintainer: Zoo
+Author: Zoo
+Section: Tweaks
+Depends: mobilesubstrate

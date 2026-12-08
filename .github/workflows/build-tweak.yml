@@ -1,0 +1,92 @@
+name: Build UITapTweak
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: 'Target bundle id (your own app)'
+        required: true
+        default: 'com.example.yourapp'
+      rootless:
+        description: 'Build rootless deb (true/false)'
+        required: true
+        default: 'false'
+  push:
+    branches: [ main, master, ui-auto ]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Setup Theos (toolchain + SDK)
+        uses: Randomblock1/theos-action@v1
+
+      - name: Apply target bundle id
+        env:
+          BUNDLE_ID: ${{ inputs.bundle_id || 'com.example.yourapp' }}
+        run: |
+          python3 - <<'PY'
+          import os, re, pathlib, sys
+
+          bid = os.environ["BUNDLE_ID"].strip()
+          if not re.fullmatch(r"[A-Za-z0-9._-]+", bid):
+              sys.exit("invalid bundle id: " + bid)
+
+          path = pathlib.Path("tweak/UITapTweak.plist")
+          text = path.read_text()
+          text = re.sub(r'Bundles\s*=\s*\(\s*"[^"]*"', 'Bundles = (\n\t\t\t"%s"' % bid, text, count=1)
+          path.write_text(text)
+          print("=== tweak filter ===")
+          print(text)
+          PY
+
+      - name: Build deb
+        run: |
+          set +e
+          EXTRA=""
+          if [ "${{ inputs.rootless }}" = "true" ]; then
+            EXTRA="THEOS_PACKAGE_SCHEME=rootless"
+            echo "target: rootless"
+          else
+            echo "target: rootful"
+          fi
+          make -C tweak $EXTRA package FINALPACKAGE=1 2>&1 | tee build-log.txt
+          STATUS=${PIPESTATUS[0]}
+          echo "make exit=$STATUS" | tee -a build-log.txt
+          exit $STATUS
+
+      - name: Show deb
+        run: |
+          ls -lh tweak/packages/
+          dpkg-deb -I tweak/packages/*.deb | tee -a build-log.txt
+          dpkg-deb -c tweak/packages/*.deb | tee -a build-log.txt
+
+      - name: Upload deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: uitap-tweak-deb
+          path: tweak/packages/*.deb
+          if-no-files-found: error
+
+      - name: Push build log
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan ci-logs
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          git add -f build-log.txt
+          git commit -m "ci: tweak build log (${{ job.status }})" || true
+          git push -f origin ci-logs

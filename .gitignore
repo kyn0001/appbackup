@@ -1,0 +1,10 @@
+.theos/
+packages/
+tweak/packages/
+build-log.txt
+*.deb
+*.ipa
+.DS_Store
+__pycache__/
+.venv/
+.pytest_cache/
