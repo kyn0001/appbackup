@@ -1,6 +1,7 @@
 .theos/
 packages/
 tweak/packages/
+dist/
 build-log.txt
 *.deb
 *.ipa

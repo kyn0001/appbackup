@@ -43,6 +43,33 @@ ios-ui-auto/
 
 推送代码到 `ui-auto` 分支也会自动构建一次（用默认占位 bundle id）。构建日志无论成功失败都会推到 `ci-logs` 分支的 `build-log.txt`。
 
+## 巨魔（TrollStore）怎么用
+
+TrollStore 只能装 ipa，装不了 deb。两种用法：
+
+### A. 巨魔 + TrollFools 注入 dylib（无需越狱）
+
+1. Actions 构建完成后，在该次运行的 Artifacts 下载 **`uitap-tweak-dylib`**，解压得到 `UITapTweak.dylib`
+2. 用 TrollStore 安装 **TrollFools**（IPA）
+3. 打开 TrollFools → 选择**你自己开发的 App** → 注入 → 选中 `UITapTweak.dylib`
+4. 重启该 App（TrollFools 会重签，正常现象）
+
+流水线会打印校验结果：`OK: 不依赖 libsubstrate` 表示可以在 TrollStore 环境加载。
+若打印 `WARN: 仍引用 libsubstrate`，说明该产物需要越狱环境，请改用 deb。
+
+> TrollFools 是按「目标 App」注入的，作用对象由你在注入时选择——**只选你自己的 App**。
+
+### B. 有越狱：直接装 deb
+
+在该次运行的 Artifacts 下载 **`uitap-tweak-deb`**，用 Sileo / Zebra 安装
+（`com.zoo.uitaptweak_1.0.0_iphoneos-arm64.deb`）。
+
+### 两种方式共同的指令通道
+
+注入/安装后行为一致：读 `/var/mobile/Library/Preferences/com.zoo.uitaptweak.plist`
+下发 `tap` / `dump`，结果写同目录的 `.dump.plist` 与 `.log`。
+TrollStore 环境下没有 SSH 时，用 Filza 直接编辑该 plist 即可。
+
 ## Windows + 越狱机：完整流程（本地编译，备用）
 
 只需要 Windows、WSL 和一台越狱 iPhone，不需要 Mac。全部在 `ios-ui-auto/` 内完成。
