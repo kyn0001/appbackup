@@ -488,7 +488,7 @@ static int TBKillProcessNamed(NSString *executableName, BOOL *wasRunning) {
 	NSFileManager *fileManager = [NSFileManager defaultManager];
 	NSDirectoryEnumerator *enumerator = [fileManager enumeratorAtPath:[self snapshotsRoot]];
 	unsigned long long total = 0;
-	for (NSString *relative in enumerator) {
+	for (NSString *__unused relative in enumerator) {
 		NSDictionary *attributes = [enumerator fileAttributes];
 		if ([attributes[NSFileType] isEqualToString:NSFileTypeRegular]) {
 			total += [attributes[NSFileSize] unsignedLongLongValue];
