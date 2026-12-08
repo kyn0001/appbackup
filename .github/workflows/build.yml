@@ -31,36 +31,44 @@ jobs:
 
       - name: Setup Theos
         run: |
-          set -eux
-          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
-          git clone --depth=1 --recursive https://github.com/theos/theos.git "$HOME/theos"
-          git -C "$HOME/theos" submodule update --init --recursive || true
-          echo "$HOME/theos/bin" >> "$GITHUB_PATH"
-          test -f "$HOME/theos/makefiles/common.mk" || { echo "Theos 克隆不完整"; exit 1; }
+          set -euo pipefail
+          {
+            echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+            git clone --depth=1 --recursive https://github.com/theos/theos.git "$HOME/theos"
+            git -C "$HOME/theos" submodule update --init --recursive || true
+            echo "$HOME/theos/bin" >> "$GITHUB_PATH"
 
-          # ---- Linux 工具链（提供 clang / ld64 / ldid）----
-          if [ ! -x "$HOME/theos/toolchain/linux/iphone/bin/clang" ]; then
-            mkdir -p "$HOME/theos/toolchain/linux"
-            curl -fL --retry 5 --retry-delay 3 -o /tmp/linux-toolchain.tar.xz \
-              https://github.com/theos/toolchain/releases/latest/download/linux-x86_64.tar.xz
-            tar -xJf /tmp/linux-toolchain.tar.xz -C "$HOME/theos/toolchain/linux"
-            ls -la "$HOME/theos/toolchain/linux"
+            echo "=== theos 目录 ==="
+            ls "$HOME/theos"
+            cat "$HOME/theos/.gitmodules" || true
+
+            echo "=== 安装 theos/toolchain ==="
+            if [ ! -x "$HOME/theos/toolchain/linux/iphone/bin/clang" ]; then
+              curl -fL --retry 5 --retry-delay 3 -o /tmp/tc.tar.gz \
+                https://github.com/theos/toolchain/archive/refs/heads/master.tar.gz
+              ls -lh /tmp/tc.tar.gz
+              tar -tzf /tmp/tc.tar.gz | head -n 20
+              mkdir -p "$HOME/theos/toolchain"
+              tar -xzf /tmp/tc.tar.gz -C "$HOME/theos/toolchain" --strip-components=1
+            fi
+            ls "$HOME/theos/toolchain" || true
+            ls "$HOME/theos/toolchain/linux" || true
+
             if [ ! -d "$HOME/theos/toolchain/linux/iphone" ] && [ -d "$HOME/theos/toolchain/linux/x86_64" ]; then
               ln -s x86_64 "$HOME/theos/toolchain/linux/iphone"
             fi
-          fi
-          ls -la "$HOME/theos/toolchain/linux/iphone/bin" | head -n 20
-          test -x "$HOME/theos/toolchain/linux/iphone/bin/clang" || { echo "clang 工具链缺失"; exit 1; }
+            test -x "$HOME/theos/toolchain/linux/iphone/bin/clang"
 
-          # ---- iPhoneOS SDK ----
-          mkdir -p "$HOME/theos/sdks"
-          curl -fL --retry 5 --retry-delay 3 --connect-timeout 20 \
-            -o /tmp/sdks.tar.gz \
-            https://github.com/theos/sdks/archive/refs/heads/master.tar.gz
-          ls -lh /tmp/sdks.tar.gz
-          tar -tzf /tmp/sdks.tar.gz > /dev/null
-          tar -xzf /tmp/sdks.tar.gz -C "$HOME/theos/sdks" --strip-components=1
-          ls -d "$HOME/theos/sdks"/*.sdk | tail -n 5
+            echo "=== 安装 iPhoneOS SDK ==="
+            mkdir -p "$HOME/theos/sdks"
+            curl -fL --retry 5 --retry-delay 3 --connect-timeout 20 \
+              -o /tmp/sdks.tar.gz \
+              https://github.com/theos/sdks/archive/refs/heads/master.tar.gz
+            ls -lh /tmp/sdks.tar.gz
+            tar -tzf /tmp/sdks.tar.gz > /dev/null
+            tar -xzf /tmp/sdks.tar.gz -C "$HOME/theos/sdks" --strip-components=1
+            ls -d "$HOME/theos/sdks"/*.sdk | tail -n 5
+          } 2>&1 | tee build-log.txt
 
       - name: Build deb
         run: |
@@ -68,13 +76,12 @@ jobs:
           {
             echo "=== env ==="
             echo "THEOS=$THEOS"
-            ls -d "$THEOS/sdks"/*.sdk 2>&1 | tail -n 5
             make --version | head -n1
             "$THEOS/toolchain/linux/iphone/bin/clang" --version 2>&1 | head -n1
-            command -v ldid || true
+            command -v ldid || echo "警告: 系统没有 ldid"
             echo "=== make package ==="
             make package FINALPACKAGE=1
-          } 2>&1 | tee build-log.txt
+          } 2>&1 | tee -a build-log.txt
           STATUS=${PIPESTATUS[0]}
           echo "make exit=$STATUS"
           exit $STATUS
