@@ -29,6 +29,12 @@ typedef NS_ENUM(NSInteger, TBSnapshotScope) {
 /// 目标 App 的显示名，便于界面上直接展示
 @property (nonatomic, copy, nullable) NSString *targetDisplayName;
 
+/// 「设备标识扫描」里手动纳入备份的额外文件（相对数据容器路径）
+@property (nonatomic, strong, readonly) NSArray<NSString *> *extraIncludePaths;
+- (void)addExtraIncludePaths:(NSArray<NSString *> *)paths;
+- (void)removeExtraIncludePath:(NSString *)path;
+- (void)clearExtraIncludePaths;
+
 - (void)applyAppearance;
 
 @end

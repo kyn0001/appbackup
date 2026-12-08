@@ -5,9 +5,11 @@ static NSString *const kTBAppearanceKey = @"TB.appearance";
 static NSString *const kTBSnapshotScopeKey = @"TB.snapshotScope";
 static NSString *const kTBTargetBundleIDKey = @"TB.targetBundleID";
 static NSString *const kTBTargetDisplayNameKey = @"TB.targetDisplayName";
+static NSString *const kTBExtraIncludePathsKey = @"TB.extraIncludePaths";
 
 @interface TBStore ()
 @property (nonatomic, strong) NSUserDefaults *defaults;
+@property (nonatomic, strong) NSMutableArray<NSString *> *extraIncludePaths;
 @end
 
 @implementation TBStore
@@ -31,6 +33,14 @@ static NSString *const kTBTargetDisplayNameKey = @"TB.targetDisplayName";
 
 		_targetBundleID = [_defaults stringForKey:kTBTargetBundleIDKey];
 		_targetDisplayName = [_defaults stringForKey:kTBTargetDisplayNameKey];
+
+		NSArray *storedPaths = [_defaults arrayForKey:kTBExtraIncludePathsKey];
+		_extraIncludePaths = [NSMutableArray array];
+		for (id item in storedPaths) {
+			if ([item isKindOfClass:[NSString class]] && [item length] > 0) {
+				[_extraIncludePaths addObject:item];
+			}
+		}
 	}
 	return self;
 }
@@ -58,6 +68,36 @@ static NSString *const kTBTargetDisplayNameKey = @"TB.targetDisplayName";
 	_targetDisplayName = [targetDisplayName copy];
 	[self.defaults setObject:targetDisplayName forKey:kTBTargetDisplayNameKey];
 	[self.defaults synchronize];
+}
+
+#pragma mark - 额外纳入备份的文件
+
+- (void)persistExtraIncludePaths {
+	[self.defaults setObject:[self.extraIncludePaths copy] forKey:kTBExtraIncludePathsKey];
+	[self.defaults synchronize];
+}
+
+- (void)addExtraIncludePaths:(NSArray<NSString *> *)paths {
+	for (NSString *path in paths) {
+		if (path.length == 0 || [self.extraIncludePaths containsObject:path]) {
+			continue;
+		}
+		[self.extraIncludePaths addObject:path];
+	}
+	[self persistExtraIncludePaths];
+}
+
+- (void)removeExtraIncludePath:(NSString *)path {
+	if (path.length == 0) {
+		return;
+	}
+	[self.extraIncludePaths removeObject:path];
+	[self persistExtraIncludePaths];
+}
+
+- (void)clearExtraIncludePaths {
+	[self.extraIncludePaths removeAllObjects];
+	[self persistExtraIncludePaths];
 }
 
 - (void)applyAppearance {

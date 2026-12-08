@@ -4,6 +4,7 @@
 #import "TBSnapshotManager.h"
 #import "TBProgressHUD.h"
 #import "TBAppsViewController.h"
+#import "TBDeviceIdViewController.h"
 
 #pragma mark - 目标 App 卡片
 
@@ -79,6 +80,7 @@
 - (void)confirmDeleteSnapshot:(TBSnapshot *)snapshot completion:(void (^_Nullable)(BOOL))completion;
 - (void)showAlertWithTitle:(NSString *)title message:(NSString *)message;
 - (void)shareFileAtPath:(NSString *)path;
+- (void)openDeviceIdScanner;
 
 @end
 
@@ -102,6 +104,10 @@
 	self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd
 	                                                                                      target:self
 	                                                                                      action:@selector(addSnapshotTapped)];
+	self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"设备标识"
+	                                                                        style:UIBarButtonItemStylePlain
+	                                                                       target:self
+	                                                                       action:@selector(openDeviceIdScanner)];
 	[self setupHeader];
 }
 
@@ -532,6 +538,11 @@
 	                                                        preferredStyle:UIAlertControllerStyleAlert];
 	[alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
 	[self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)openDeviceIdScanner {
+	TBDeviceIdViewController *controller = [[TBDeviceIdViewController alloc] initWithApp:self.app];
+	[self.navigationController pushViewController:controller animated:YES];
 }
 
 - (void)shareFileAtPath:(NSString *)path {

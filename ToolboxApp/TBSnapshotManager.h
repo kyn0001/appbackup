@@ -51,6 +51,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSUInteger)totalSnapshotCount;
 - (BOOL)clearAllSnapshotsWithError:(NSError *_Nullable *_Nullable)error;
 
+/// 该相对路径是否属于「仅登录数据」范围（供设备标识扫描页展示与过滤用）
++ (BOOL)isLoginScopeRelativePath:(NSString *)relative isDirectory:(BOOL)isDirectory;
+
 @end
 
 NS_ASSUME_NONNULL_END

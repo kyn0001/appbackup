@@ -11,7 +11,9 @@ Toolbox_FILES = main.m \
 	TBProfilesViewController.m \
 	TBAppsViewController.m \
 	TBSettingsViewController.m \
-	TBProgressHUD.m
+	TBProgressHUD.m \
+	TBDeviceIdScanner.m \
+	TBDeviceIdViewController.m
 
 # 明确把 Info.plist 作为 bundle 资源装进 Toolbox.app，
 # 否则 Theos 在子工程目录下可能找不到 <AppName>-Info.plist，产出无 Info.plist 的 app。

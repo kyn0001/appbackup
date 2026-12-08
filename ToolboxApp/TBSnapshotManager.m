@@ -298,7 +298,17 @@ static int TBKillProcessNamed(NSString *executableName, BOOL *wasRunning) {
 					continue; // 缓存类目录在任何范围下都不备份
 				}
 				if (scope == TBSnapshotScopeLogin && !TBShouldEnterLoginDirectory(relative)) {
-					continue;
+					BOOL neededByExtra = NO;
+					NSString *prefix = [relative stringByAppendingString:@"/"];
+					for (NSString *extra in [TBStore sharedStore].extraIncludePaths) {
+						if ([extra hasPrefix:prefix]) {
+							neededByExtra = YES;
+							break;
+						}
+					}
+					if (!neededByExtra) {
+						continue;
+					}
 				}
 				if (![fileManager createDirectoryAtPath:destinationPath
 				        withIntermediateDirectories:YES
@@ -317,7 +327,8 @@ static int TBKillProcessNamed(NSString *executableName, BOOL *wasRunning) {
 			}
 
 			if (scope == TBSnapshotScopeLogin) {
-				if (!TBShouldIncludeLoginFile(relative)) {
+				BOOL extraIncluded = [[TBStore sharedStore].extraIncludePaths containsObject:relative];
+				if (!extraIncluded && !TBShouldIncludeLoginFile(relative)) {
 					skipped++;
 					continue;
 				}
@@ -590,6 +601,13 @@ static int TBKillProcessNamed(NSString *executableName, BOOL *wasRunning) {
 }
 
 #pragma mark 统计 / 清理
+
++ (BOOL)isLoginScopeRelativePath:(NSString *)relative isDirectory:(BOOL)isDirectory {
+	if (isDirectory) {
+		return TBShouldEnterLoginDirectory(relative);
+	}
+	return TBShouldIncludeLoginFile(relative);
+}
 
 - (unsigned long long)totalSnapshotSize {
 	NSFileManager *fileManager = [NSFileManager defaultManager];
