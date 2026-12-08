@@ -5,3 +5,9 @@ build/
 *.ipa
 *.dylib
 .DS_Store
+
+# 构建/调试产物
+build-log.txt
+actions-page.html
+ci-result.txt
+run-info.txt

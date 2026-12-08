@@ -51,11 +51,18 @@ iOS 上每个 App 的数据都放在自己的 **数据容器** 里：
 
 ### 方式 A：GitHub Actions（推荐，零环境）
 
-1. 把本目录推到一个 GitHub 仓库。
-2. 打开仓库的 **Actions → Build IPA → Run workflow**。
-3. 构建完成后在 Artifacts 里下载 `AppBackup-ipa`，解压得到 `Toolbox.ipa`。
+本仓库已经跑通：<https://github.com/kyn0001/appbackup>
 
-工作流见 [`.github/workflows/build.yml`](.github/workflows/build.yml)。
+1. 打开 **Actions → Build IPA**，点 **Run workflow**（push 到 `main` 也会自动触发）。
+2. 等约 1.5 分钟，进入该次运行的页面，在底部 **Artifacts** 下载 `AppBackup-ipa`。
+3. 解压得到 `Toolbox.ipa`。
+
+工作流见 [`.github/workflows/build.yml`](.github/workflows/build.yml)，要点：
+
+- `actions/checkout@v5` + `setup-node@v4 (node-version: 24)`，避免 Node 20 弃用告警
+- `Randomblock1/theos-action@v1` 自动装好 Theos 的 Linux 工具链（clang / ld64 / ldid）与 SDK
+  （Theos 根目录里的 `toolchain` 子目录不在 `.gitmodules` 中，手动拼很难，直接用该 action 最省事）
+- 编译失败时会把 `build-log.txt` 推到 `ci-logs` 分支，方便定位报错
 
 ### 方式 B：Windows + WSL 本地编译
 
